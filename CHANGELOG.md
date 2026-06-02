@@ -25,3 +25,9 @@
 ## 1.0.4
 
 - style addToCalander button - inline CSS
+
+## 1.1.0
+
+- Support two conference registration forms and ticket products
+- Add Google Calendar links for each event date
+- Disable BACS payment for both conference products

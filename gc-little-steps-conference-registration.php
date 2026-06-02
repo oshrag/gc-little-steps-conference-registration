@@ -2,7 +2,7 @@
 /*
 Plugin Name: GC Little Steps Conference Registration
 Description: Connects Elementor conference registration forms with WooCommerce conference ticket orders and payment tracking.
-Version: 1.0.4
+Version: 1.1.0
 Author: Greencode
 */
 
@@ -11,8 +11,8 @@ Author: Greencode
 /**
  * Site-specific conference registration integration.
  *
- * This plugin connects a specific Elementor registration form
- * to a specific WooCommerce conference ticket product.
+ * This plugin connects Elementor registration forms
+ * to matching WooCommerce conference ticket products.
  *
  * Main flow:
  * 1. Elementor form is submitted.
@@ -29,8 +29,7 @@ Author: Greencode
  * Assumptions:
  * - Elementor Pro is active.
  * - WooCommerce is active.
- * - The Elementor form name is defined in GC_CONFERENCE_FORM_NAME.
- * - The WooCommerce product ID is defined in GC_CONFERENCE_PRODUCT_ID.
+ * - Supported form names and product IDs are defined in gc_get_conference_configs().
  * - The Elementor form contains these hidden fields:
  *   - submission_uid
  *   - orderNo
@@ -47,13 +46,60 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('GC_CONFERENCE_FORM_NAME', 'subscribe_to_conferance');
-define('GC_CONFERENCE_PRODUCT_ID', 19859);
-
 define('GC_FIELD_SUBMISSION_UID', 'submission_uid');
 define('GC_FIELD_ORDER_NO', 'orderNo');
 define('GC_FIELD_PAID_QUANTITY', 'paid_quantity');
 
+function gc_get_conference_configs()
+{
+    return [
+        'subscribe_to_conferance' => [
+            'form_name' => 'subscribe_to_conferance',
+            'product_id' => 19859,
+            'title' => 'כנס צעדים קטנים',
+            'start' => '20261102T160000',
+            'end' => '20261102T190000',
+            'details' => 'תודה על הרשמתך לכנס צעדים קטנים.',
+            'location' => 'מלון כפר המכביה, רמת גן',
+        ],
+        'subscribe_to_conferance_3_11' => [
+            'form_name' => 'subscribe_to_conferance_3_11',
+            'product_id' => 19914,
+            'title' => 'כנס צעדים קטנים',
+            'start' => '20261103T083000',
+            'end' => '20261103T170000',
+            'details' => 'תודה על הרשמתך לכנס צעדים קטנים.',
+            'location' => 'מלון כפר המכביה, רמת גן',
+        ],
+    ];
+}
+
+function gc_get_conference_config_by_form_name($form_name)
+{
+    $configs = gc_get_conference_configs();
+    return $configs[$form_name] ?? null;
+}
+
+function gc_get_conference_config_by_product_id($product_id)
+{
+    foreach (gc_get_conference_configs() as $config) {
+        if ((int) $config['product_id'] === (int) $product_id) {
+            return $config;
+        }
+    }
+    return null;
+}
+
+function gc_get_conference_config_by_order($order)
+{
+    foreach ($order->get_items() as $item) {
+        $config = gc_get_conference_config_by_product_id($item->get_product_id());
+        if ($config) {
+            return $config;
+        }
+    }
+    return null;
+}
 
 
 
@@ -116,7 +162,7 @@ function gc_get_requested_quantity($fields)
 function gc_order_has_conference_ticket($order)
 {
     foreach ($order->get_items() as $item) {
-        if ((int) $item->get_product_id() === GC_CONFERENCE_PRODUCT_ID) {
+        if (gc_get_conference_config_by_product_id($item->get_product_id())) {
             return true;
         }
     }
@@ -125,22 +171,18 @@ function gc_order_has_conference_ticket($order)
 }
 
 // Helper function to generate Google Calendar event URL for the conference
-function gc_get_conference_google_calendar_url()
+function gc_get_conference_google_calendar_url($config)
 {
-    $title = 'כנס צעדים קטנים';
-
-    $start = '20261112T083000';
-    $end   = '20261112T160000';
-
-    $details = 'תודה על הרשמתך לכנס צעדים קטנים.';
-    $location = 'מלון כפר המכביה, רמת גן';
+    if (!$config) {
+        return '';
+    }
 
     return add_query_arg([
         'action' => 'TEMPLATE',
-        'text' => $title,
-        'dates' => $start . '/' . $end,
-        'details' => $details,
-        'location' => $location,
+        'text' => $config['title'],
+        'dates' => $config['start'] . '/' . $config['end'],
+        'details' => $config['details'],
+        'location' => $config['location'],
     ], 'https://calendar.google.com/calendar/render');
 }
 
@@ -249,7 +291,7 @@ function gc_add_submission_uid_before_save($record, $ajax_handler)
 {
     $form_name = $record->get_form_settings('form_name');
 
-    if ($form_name !== GC_CONFERENCE_FORM_NAME) {
+    if (!gc_get_conference_config_by_form_name($form_name)) {
         return;
     }
 
@@ -266,26 +308,18 @@ add_action('elementor_pro/forms/new_record', 'gc_handle_conference_ticket_form',
 function gc_handle_conference_ticket_form($record, $ajax_handler)
 {
     $form_name = $record->get_form_settings('form_name');
+    $config = gc_get_conference_config_by_form_name($form_name);
 
-    if ($form_name !== GC_CONFERENCE_FORM_NAME) {
+    if (!$config) {
         return;
     }
 
-
-    gc_conference_log('Form submitted');
-
+    gc_conference_log('Form submitted', ['form_name' => $form_name]);
 
     $fields = $record->get('fields');
-
-
     $quantity = gc_get_requested_quantity($fields);
+    $product_id = $config['product_id'];
 
-
-    $product_id = GC_CONFERENCE_PRODUCT_ID;
-
-
-
-    $fields = $record->get('fields');
     $submission_id = $fields[GC_FIELD_SUBMISSION_UID]['value'] ?? '';
     gc_conference_log('Submission ID from hidden field', $submission_id);
 
@@ -293,9 +327,6 @@ function gc_handle_conference_ticket_form($record, $ajax_handler)
         gc_conference_log('ERROR: submission_uid is empty in new_record');
         return;
     }
-
-
-
 
     if (!WC()->cart) {
         wc_load_cart();
@@ -473,7 +504,7 @@ function gc_disable_bacs_for_conference_ticket($gateways)
     }
 
     foreach (WC()->cart->get_cart() as $cart_item) {
-        if ((int) $cart_item['product_id'] === GC_CONFERENCE_PRODUCT_ID) {
+        if (gc_get_conference_config_by_product_id($cart_item['product_id'])) {
             unset($gateways['bacs']); // העברה בנקאית
             break;
         }
@@ -493,15 +524,20 @@ function gc_show_add_to_calendar_on_thankyou($order_id)
     }
 
     $order = wc_get_order($order_id);
+    $config = $order ? gc_get_conference_config_by_order($order) : null;
 
-    if (!$order || !gc_order_has_conference_ticket($order)) {
+    if (!$order || !$config) {
         return;
     }
 
-    // echo '<p><a class="button" target="_blank" rel="noopener" href="' . esc_url(gc_get_conference_google_calendar_url()) . '">הוספה ליומן</a></p>';
+    $url = gc_get_conference_google_calendar_url($config);
+    if (!$url) {
+        return;
+    }
+
     echo '<p style="margin-top:20px;">';
     echo '<a 
-        href="' . esc_url(gc_get_conference_google_calendar_url()) . '" 
+        href="' . esc_url($url) . '" 
         target="_blank"
         style="
             display:inline-block;
@@ -528,10 +564,15 @@ function gc_add_calendar_link_to_customer_email($order, $sent_to_admin, $plain_t
         return;
     }
 
-    // echo '<p><a href="' . esc_url(gc_get_conference_google_calendar_url()) . '">הוספה ליומן</a></p>';
+    $config = gc_get_conference_config_by_order($order);
+    $url = gc_get_conference_google_calendar_url($config);
+    if (!$url) {
+        return;
+    }
+
     echo '<p style="margin-top:20px;">';
     echo '<a 
-        href="' . esc_url(gc_get_conference_google_calendar_url()) . '" 
+        href="' . esc_url($url) . '" 
         target="_blank"
         style="
             display:inline-block;
