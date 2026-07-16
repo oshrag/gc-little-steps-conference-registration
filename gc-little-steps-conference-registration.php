@@ -2,7 +2,7 @@
 /*
 Plugin Name: GC Little Steps Conference Registration
 Description: Connects Elementor conference registration forms with WooCommerce conference ticket orders and payment tracking.
-Version: 1.1.0
+Version: 1.1.1
 Author: Greencode
 */
 
@@ -56,10 +56,10 @@ function gc_get_conference_configs()
         'subscribe_to_conferance' => [
             'form_name' => 'subscribe_to_conferance',
             'product_id' => 19859,
-            'title' => 'כנס צעדים קטנים',
+            'title' => 'מפגש בקר צעדים קטנים',
             'start' => '20261102T160000',
-            'end' => '20261102T190000',
-            'details' => 'תודה על הרשמתך לכנס צעדים קטנים.',
+            'end' => '20261102T193000',
+            'details' => "תודה על הרשמתך לכנס צעדים קטנים.\n\nבמתחם כפר המכביה יש חניה בתשלום של 50 ש\"ח ליום שלם. לבעלי תו נכה החניה חינם.",
             'location' => 'מלון כפר המכביה, רמת גן',
         ],
         'subscribe_to_conferance_3_11' => [
@@ -68,7 +68,7 @@ function gc_get_conference_configs()
             'title' => 'כנס צעדים קטנים',
             'start' => '20261103T083000',
             'end' => '20261103T170000',
-            'details' => 'תודה על הרשמתך לכנס צעדים קטנים.',
+            'details' => "תודה על הרשמתך לכנס צעדים קטנים.\n\nבמתחם כפר המכביה יש חניה בתשלום של 50 ש\"ח ליום שלם. לבעלי תו נכה החניה חינם.",
             'location' => 'מלון כפר המכביה, רמת גן',
         ],
     ];
@@ -588,4 +588,5 @@ function gc_add_calendar_link_to_customer_email($order, $sent_to_admin, $plain_t
     📅 הוספה ליומן
     </a>';
     echo '</p>';
+    echo '<p>תודה על הרשמתך. נתראה בכנס.</p>';
 }
